@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>hairstyle-app (仮) — 試作 v38</title>
+<title>hairstyle-app (仮) — 試作 v39</title>
 <style>
 :root{--bg:#f4f1ea;--panel:#fff;--ink:#222;--mut:#666;--line:#ddd;--acc:#c96f2e}
 *{box-sizing:border-box}
@@ -44,7 +44,7 @@ td:first-child,th:first-child{text-align:left}
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<header><h1>hairstyle-app (仮)</h1><span>試作 v38 — SPEC_v02準拠 / 8部位全部入り / 数値は全部mm</span><span id="status">読み込み中…</span></header>
+<header><h1>hairstyle-app (仮)</h1><span>試作 v39 — SPEC_v02準拠 / 8部位全部入り / 数値は全部mm</span><span id="status">読み込み中…</span></header>
 <main>
 <section class="panel" id="left">
 <h2>1. 顔・髪質・生え際</h2>
@@ -412,38 +412,6 @@ function buildHairShell(){
  window._shell.scale.copy(headMesh.scale); window._shell.position.copy(headMesh.position);
  scene.add(window._shell);
 }
-function rebuildCap(){
- if(!headMesh) return;
- if(capMesh){ scene.remove(capMesh); capMesh.geometry.dispose(); capMesh=null; }
- const geo=headMesh.geometry, idx=geo.index; if(!idx) return;
- const pos=geo.attributes.position, center=new THREE.Vector3(0,0.42,0);
- const keep=[];
- for(let f=0;f<idx.count;f+=3){
-  const a=idx.getX(f), b=idx.getX(f+1), c=idx.getX(f+2);
-  const cx=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3, cy=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3, cz=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
-  const d=new THREE.Vector3(cx,cy,cz).sub(center);
-  const phi=Math.acos(Math.max(-1,Math.min(1,d.y/d.length())))*180/Math.PI;
-  const theta=Math.atan2(d.x,d.z)*180/Math.PI;
-  if(phi>108) continue;
-  if(phi>75 && Math.abs(theta)<52) continue;
-  keep.push(a,b,c);
- }
- if(!keep.length) return;
- const newPos=new Float32Array(pos.array.length);
- for(let i=0;i<pos.count;i++){
-  const v=new THREE.Vector3(pos.getX(i),pos.getY(i),pos.getZ(i));
-  const d=v.clone().sub(center); if(d.length()>0) v.add(d.normalize().multiplyScalar(0.002));
-  newPos[i*3]=v.x; newPos[i*3+1]=v.y; newPos[i*3+2]=v.z;
- }
- const capGeo=new THREE.BufferGeometry();
- capGeo.setAttribute('position',new THREE.BufferAttribute(newPos,3));
- capGeo.setIndex(keep); capGeo.computeVertexNormals();
- const _capCol=new THREE.Color(state.hairColor).multiplyScalar(0.55);
- capMesh=new THREE.Mesh(capGeo,new THREE.MeshStandardMaterial({color:_capCol,roughness:0.95,side:THREE.DoubleSide}));
- capMesh.material.clippingPlanes=[_clipPlane];
- capMesh.scale.copy(headMesh.scale); capMesh.position.copy(headMesh.position);
- scene.add(capMesh);
-}
 function fallbackHead(){
  const g=new THREE.SphereGeometry(1,48,32);
  const m=new THREE.MeshStandardMaterial({color:0xe8b98d,roughness:0.65});
@@ -457,7 +425,7 @@ function loadHead(){
   gltf.scene.traverse(o=>{ if(o.isMesh) headMesh=o; });
   if(!headMesh){ fallbackHead(); return; }
   headMesh.traverse(()=>{});
-  headMesh.material=new THREE.MeshStandardMaterial({color:0xf5e6d0,roughness:0.55,metalness:0});
+  headMesh.material=new THREE.MeshStandardMaterial({color:0xeec39a,roughness:0.55,metalness:0}); // typical Japanese skin tone (user 2026-12-12)
   headMesh.material.clippingPlanes=[_clipPlane];
   headMesh.scale.setScalar(HEAD_SCALE);
   headMesh.position.set(0,HEAD_POS_Y,0);
@@ -513,8 +481,9 @@ function rebuildHair(){
  if(hairMesh){ scene.remove(hairMesh); hairMesh.geometry.dispose(); hairMesh=null; }
  if(_cardTex) _cardTex.dispose();
  _cardTex=hairCardTexture();
- buildHairShell(); // under-cap: gaps between cards read as hair shadow, not bare skin
- if(new URLSearchParams(location.search).get('cap')==='0' && window._shell) window._shell.visible=false; // under-cap visible by default (sides/back only, lighter now); ?cap=0 hides it
+ // no under-cap (user 2026-12-12): painting the scalp in hair colour makes
+ // hair and head hard to tell apart and paints the ears too; hair is cards
+ // only now, gaps show skin
  const rng=mulberry32(SEED);
  const positions=[], indices=[], colors=[], uvs=[];
  const _baseCol=new THREE.Color(state.hairColor);
@@ -586,7 +555,7 @@ function rebuildHair(){
  let mnY=1e9,mxY=-1e9,mnX=1e9,mxX=-1e9;
  for(let i=0;i<positions.length;i+=3){ mnY=Math.min(mnY,positions[i+1]); mxY=Math.max(mxY,positions[i+1]); mnX=Math.min(mnX,positions[i]); mxX=Math.max(mxX,positions[i]); }
  window._hairDiag={table:!!scalpTable,verts:positions.length/3,err:_diagErr,y:[mnY.toFixed(1),mxY.toFixed(1)],x:[mnX.toFixed(1),mxX.toFixed(1)]};
- window._diagText='試作 v38 診断: 表='+(scalpTable?'あり':'なし')+' 頂点='+(positions.length/3)+' Y='+mnY.toFixed(1)+'〜'+mxY.toFixed(1)+' X='+mnX.toFixed(1)+'〜'+mxX.toFixed(1)+(_diagErr?' '+_diagErr:'');
+ window._diagText='試作 v39 診断: 表='+(scalpTable?'あり':'なし')+' 頂点='+(positions.length/3)+' Y='+mnY.toFixed(1)+'〜'+mxY.toFixed(1)+' X='+mnX.toFixed(1)+'〜'+mxX.toFixed(1)+(_diagErr?' '+_diagErr:'');
  $('status').textContent=window._diagText;
 }
 function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; if(canvas.width!==w*renderer.getPixelRatio()||canvas.height!==h*renderer.getPixelRatio()){renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();} }
@@ -745,7 +714,7 @@ $('makeSheet').onclick=async()=>{
  setCam(0,13,38); renderer.render(scene,camera);
  const W=1080,H=1500, c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
  x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.fillStyle='#222'; x.font='bold 36px sans-serif'; x.fillText('ヘアスタイル仕様シート',40,60);
- x.font='20px sans-serif'; x.fillStyle='#666'; x.fillText('hairstyle-app (仮) 試作 v38 / 単位はすべて mm',40,95);
+ x.font='20px sans-serif'; x.fillStyle='#666'; x.fillText('hairstyle-app (仮) 試作 v39 / 単位はすべて mm',40,95);
  const imgs={}; for(const k in shots){ imgs[k]=await new Promise(r=>{const im=new Image(); im.onload=()=>r(im); im.src=shots[k];}); }
  const views=[['正面',imgs.front],['横',imgs.side],['後ろ',imgs.back],['上',imgs.top]];
  views.forEach((v,i)=>{ const px=40+i*255; x.drawImage(v[1],px,120,240,180); x.fillStyle='#222'; x.font='18px sans-serif'; x.fillText(v[0],px,325); });
@@ -789,7 +758,7 @@ function bind(){
 buildBlocks(); buildZoneUI(); refreshChips(); applyRecommend(); syncInputs(); syncEdOut(); bind(); refreshHist();
 if(location.hash.startsWith('#s=')){ if(decodeState(location.hash.slice(3))){ syncInputs(); refreshChips(); buildZoneUI(); applyRecommend(); $('status').textContent='共有URLの設定を読み込んだよ。'; } }
 loadHead(); updateTable(); drawEditor(); animate();
-$('status').textContent='試作 v38 できたよ。プリセットから始めて、スライダーと展開図でいじってみて。';
+$('status').textContent='試作 v39 できたよ。プリセットから始めて、スライダーと展開図でいじってみて。';
 </script>
 </body>
 </html>
