@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>hairstyle-app (仮) — 試作 v32</title>
+<title>hairstyle-app (仮) — 試作 v33</title>
 <style>
 :root{--bg:#f4f1ea;--panel:#fff;--ink:#222;--mut:#666;--line:#ddd;--acc:#c96f2e}
 *{box-sizing:border-box}
@@ -44,7 +44,7 @@ td:first-child,th:first-child{text-align:left}
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<header><h1>hairstyle-app (仮)</h1><span>試作 v32 — SPEC_v02準拠 / 8部位全部入り / 数値は全部mm</span><span id="status">読み込み中…</span></header>
+<header><h1>hairstyle-app (仮)</h1><span>試作 v33 — SPEC_v02準拠 / 8部位全部入り / 数値は全部mm</span><span id="status">読み込み中…</span></header>
 <main>
 <section class="panel" id="left">
 <h2>1. 顔・髪質・生え際</h2>
@@ -276,7 +276,7 @@ function collideHead(p,dir){
  p.copy(HEAD_CENTER.clone().add(nrm.clone().multiplyScalar(sr+0.05)));
  const into=dir.dot(nrm);
  if(into<0) dir.add(nrm.clone().multiplyScalar(-into)); // kill the inward part (slide along the surface)
- dir.add(nrm.clone().multiplyScalar(0.2)).normalize(); // slight outward lift (repelled)
+ dir.add(nrm.clone().multiplyScalar(0.5)).normalize(); // outward lift (repelled)
  return true;
 }
 function strandPoints(b,rng){
@@ -297,7 +297,15 @@ function strandPoints(b,rng){
  const eTh=new THREE.Vector3(Math.cos(thR),0,-Math.sin(thR));
  const flow=ePhi.clone().multiplyScalar(Math.cos(dirRad)).add(eTh.clone().multiplyScalar(Math.sin(dirRad)));
  const baseTarget=flow.clone().multiplyScalar(0.7).add(new THREE.Vector3(0,-1,0).multiplyScalar(0.8));
- const targetAt=(pos)=>baseTarget.clone().add(pos.clone().sub(HEAD_CENTER).normalize().multiplyScalar(-1.0)).normalize();
+ const targetAt=(pos)=>{
+  const nrm=pos.clone().sub(HEAD_CENTER).normalize();
+  const ph=Math.acos(Math.max(-1,Math.min(1,nrm.y)))*180/Math.PI;
+  const th=Math.atan2(nrm.x,nrm.z)*180/Math.PI;
+  const surf=fallbackScalpPoint(th,ph);
+  const off=pos.clone().sub(HEAD_CENTER).length()-surf.clone().sub(HEAD_CENTER).length();
+  const pull=Math.max(0,Math.min(1,off/1.0)); // inward pull fades out near the surface, so a repelled strand is not yanked straight back in
+  return baseTarget.clone().add(nrm.clone().multiplyScalar(-pull)).normalize();
+ };
  let target=targetAt(p);
  // bend per step: max stiffness stays almost straight out (sea urchin), loose droops fast
  const bendRate=0.02+(1-b.stiff)*0.68; // per step (10 steps); stiff=1 ~straight (urchin), default bends fast onto the scalp
@@ -475,7 +483,7 @@ function rebuildHair(){
  if(_cardTex) _cardTex.dispose();
  _cardTex=hairCardTexture();
  buildHairShell(); // under-cap: gaps between cards read as hair shadow, not bare skin
- if(new URLSearchParams(location.search).get('cap')==='0' && window._shell) window._shell.visible=false; // debug: ?cap=0 hides the under-cap
+ if(new URLSearchParams(location.search).get('cap')!=='1' && window._shell) window._shell.visible=false; // under-cap hidden by default: it flattened the forehead (?cap=1 brings it back)
  const rng=mulberry32(SEED);
  const positions=[], indices=[], colors=[], uvs=[];
  const _baseCol=new THREE.Color(state.hairColor);
@@ -546,7 +554,7 @@ function rebuildHair(){
  let mnY=1e9,mxY=-1e9,mnX=1e9,mxX=-1e9;
  for(let i=0;i<positions.length;i+=3){ mnY=Math.min(mnY,positions[i+1]); mxY=Math.max(mxY,positions[i+1]); mnX=Math.min(mnX,positions[i]); mxX=Math.max(mxX,positions[i]); }
  window._hairDiag={table:!!scalpTable,verts:positions.length/3,err:_diagErr,y:[mnY.toFixed(1),mxY.toFixed(1)],x:[mnX.toFixed(1),mxX.toFixed(1)]};
- window._diagText='試作 v32 診断: 表='+(scalpTable?'あり':'なし')+' 頂点='+(positions.length/3)+' Y='+mnY.toFixed(1)+'〜'+mxY.toFixed(1)+' X='+mnX.toFixed(1)+'〜'+mxX.toFixed(1)+(_diagErr?' '+_diagErr:'');
+ window._diagText='試作 v33 診断: 表='+(scalpTable?'あり':'なし')+' 頂点='+(positions.length/3)+' Y='+mnY.toFixed(1)+'〜'+mxY.toFixed(1)+' X='+mnX.toFixed(1)+'〜'+mxX.toFixed(1)+(_diagErr?' '+_diagErr:'');
  $('status').textContent=window._diagText;
 }
 function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; if(canvas.width!==w*renderer.getPixelRatio()||canvas.height!==h*renderer.getPixelRatio()){renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();} }
@@ -705,7 +713,7 @@ $('makeSheet').onclick=async()=>{
  setCam(0,13,38); renderer.render(scene,camera);
  const W=1080,H=1500, c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
  x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.fillStyle='#222'; x.font='bold 36px sans-serif'; x.fillText('ヘアスタイル仕様シート',40,60);
- x.font='20px sans-serif'; x.fillStyle='#666'; x.fillText('hairstyle-app (仮) 試作 v32 / 単位はすべて mm',40,95);
+ x.font='20px sans-serif'; x.fillStyle='#666'; x.fillText('hairstyle-app (仮) 試作 v33 / 単位はすべて mm',40,95);
  const imgs={}; for(const k in shots){ imgs[k]=await new Promise(r=>{const im=new Image(); im.onload=()=>r(im); im.src=shots[k];}); }
  const views=[['正面',imgs.front],['横',imgs.side],['後ろ',imgs.back],['上',imgs.top]];
  views.forEach((v,i)=>{ const px=40+i*255; x.drawImage(v[1],px,120,240,180); x.fillStyle='#222'; x.font='18px sans-serif'; x.fillText(v[0],px,325); });
@@ -749,7 +757,7 @@ function bind(){
 buildBlocks(); buildZoneUI(); refreshChips(); applyRecommend(); syncInputs(); syncEdOut(); bind(); refreshHist();
 if(location.hash.startsWith('#s=')){ if(decodeState(location.hash.slice(3))){ syncInputs(); refreshChips(); buildZoneUI(); applyRecommend(); $('status').textContent='共有URLの設定を読み込んだよ。'; } }
 loadHead(); updateTable(); drawEditor(); animate();
-$('status').textContent='試作 v32 できたよ。プリセットから始めて、スライダーと展開図でいじってみて。';
+$('status').textContent='試作 v33 できたよ。プリセットから始めて、スライダーと展開図でいじってみて。';
 </script>
 </body>
 </html>
